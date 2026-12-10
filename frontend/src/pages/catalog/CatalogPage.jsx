@@ -12,6 +12,7 @@ import NoticeDialog from "../../components/common/NoticeDialog";
 import Toast from "../../components/common/Toast";
 import { EditIcon, PlusIcon, SearchIcon, TrashIcon } from "../../components/common/Icons";
 import TreeSelect from "../../components/common/TreeSelect";
+import { actionSlug, clearUrlModal, getUrlParam, setUrlParams } from "../../utils/routes";
 
 
 // Bộ lọc theo ngày tạo: số ngày tính lùi từ hôm nay (0 = hôm nay; "month" = tháng này)
@@ -150,8 +151,14 @@ function CatalogPage({
   const pageRows = pager.pageRows;
 
   const closeToast = useCallback(() => setToast(null), []);
-  const closeForm = useCallback(() => setEditing(null), []);
-  const closeConfirm = useCallback(() => setConfirming(null), []);
+  const closeForm = useCallback(() => {
+    setEditing(null);
+    clearUrlModal();
+  }, []);
+  const closeConfirm = useCallback(() => {
+    setConfirming(null);
+    clearUrlModal();
+  }, []);
 
   // Xử lý kết quả thành công từ backend: thông báo nhỏ, hoặc hộp thoại nếu có thông tin quan trọng
   const done = (result) => {
@@ -172,6 +179,7 @@ function CatalogPage({
         ? await api.put(updatePath ? updatePath(row) : `${endpoint}/${row.id}`, body)
         : await api.post(endpoint, body);
       setEditing(null);
+      clearUrlModal();
       if (afterSave) {
         try {
           await afterSave(result, values, row);
@@ -211,10 +219,59 @@ function CatalogPage({
     }
   };
 
+  // ----- Đường dẫn của hộp thoại -----
+  // Mở form / thao tác thì ghi lên URL (?mo=them-moi, ?mo=sua&ma=KH0001, ?mo=lich-su-thue&ma=KH0001…),
+  // vào trang bằng link đó thì tự mở lại đúng hộp thoại ngay khi tải xong danh sách.
+  const rowKey = (row) => row.code || row.id;
+  const openAdd = () => {
+    onOpenForm?.(null);
+    setEditing({ row: null });
+    setUrlParams({ mo: "them-moi", ma: null });
+  };
+  const openEdit = (row) => {
+    onOpenForm?.(row);
+    setEditing({ row });
+    setUrlParams({ mo: "sua", ma: rowKey(row) });
+  };
+  const openAction = (action, row) => {
+    // Chỉ thao tác mở hộp thoại (có onClick hoặc hỏi xác nhận) mới ghi lên URL;
+    // thao tác chạy ngay (không hỏi lại) thì không ghi, để mở link không tự thực hiện thao tác
+    if (action.onClick || action.confirm) setUrlParams({ mo: actionSlug(action.key), ma: rowKey(row) });
+    handleAction(action);
+  };
+
+  // Link có ?mo=… : chờ tải xong danh sách rồi mở hộp thoại tương ứng (làm một lần)
+  const [urlPending, setUrlPending] = useState(() => Boolean(getUrlParam("mo")));
+  const [urlCallback, setUrlCallback] = useState(null); // việc của trang cha cần gọi sau khi vẽ (VD mở hộp thoại của trang cha)
+  if (urlPending && !loading) {
+    setUrlPending(false);
+    const mo = getUrlParam("mo");
+    const row = rows.find((r) => String(rowKey(r)) === getUrlParam("ma"));
+    const action = row && (rowActions?.(row) || []).find((a) => actionSlug(a.key) === mo);
+    if (mo === "them-moi" && !hideAdd) {
+      setEditing({ row: null });
+      setUrlCallback(() => () => onOpenForm?.(null));
+    } else if (mo === "sua" && row && canEdit(row)) {
+      setEditing({ row });
+      setUrlCallback(() => () => onOpenForm?.(row));
+    } else if (action && !action.disabled && action.confirm) {
+      setConfirming({ ...action.confirm, run: action.run });
+    } else if (action && !action.disabled && action.onClick) {
+      setUrlCallback(() => action.onClick);
+    } else if (mo === "them-moi" || mo === "sua" || action) {
+      clearUrlModal(); // hộp thoại không mở được với bản ghi / quyền hiện tại
+    }
+    // Các giá trị mo khác là hộp thoại của trang cha hoặc của thanh đầu trang: không đụng tới
+  }
+  useEffect(() => {
+    urlCallback?.();
+  }, [urlCallback]);
+
   const handleConfirm = async (text) => {
     try {
       const result = await confirming.run(text);
       setConfirming(null);
+      clearUrlModal();
       done(result);
       return null;
     } catch (err) {
@@ -246,10 +303,7 @@ function CatalogPage({
         {!hideAdd && (
           <button
             className="btn btn-accent btn-icon"
-            onClick={() => {
-              onOpenForm?.(null);
-              setEditing({ row: null });
-            }}
+            onClick={openAdd}
           >
             <PlusIcon /> {addLabel || `Thêm ${itemName}`}
           </button>
@@ -382,19 +436,16 @@ function CatalogPage({
                             // Chức năng thêm của từng màn; mục có first: true đứng trước "Chỉnh sửa"
                             ...(rowActions?.(row) || [])
                               .filter((a) => a.first)
-                              .map((a) => ({ ...a, onClick: () => handleAction(a) })),
+                              .map((a) => ({ ...a, onClick: () => openAction(a, row) })),
                             canEdit(row) && {
                               key: "edit",
                               label: "Chỉnh sửa",
                               icon: <EditIcon />,
-                              onClick: () => {
-                                onOpenForm?.(row);
-                                setEditing({ row });
-                              },
+                              onClick: () => openEdit(row),
                             },
                             ...(rowActions?.(row) || [])
                               .filter((a) => !a.first)
-                              .map((a) => ({ ...a, onClick: () => handleAction(a) })),
+                              .map((a) => ({ ...a, onClick: () => openAction(a, row) })),
                             !hideDelete && {
                               key: "delete",
                               label: "Xoá",

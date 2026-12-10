@@ -8,6 +8,7 @@ import FormModal from "../../components/common/FormModal";
 import ConfirmDialog from "../../components/common/ConfirmDialog";
 import Toast from "../../components/common/Toast";
 import { EditIcon, PlusIcon, TrashIcon } from "../../components/common/Icons";
+import { clearUrlModal, getUrlParam, setUrlParams } from "../../utils/routes";
 
 function ChevronIcon() {
   return (
@@ -58,8 +59,29 @@ function CategoryPage({ onNavigate }) {
   const [toast, setToast] = useState(null);
   const closeToast = useCallback(() => setToast(null), []);
 
+  // Nhóm đang chọn và form thêm có đường dẫn riêng: ?nhom=<mã nhóm>, ?mo=them-nhom, ?mo=them-loai
+  const [urlGroup] = useState(() => getUrlParam("nhom"));
   const groups = rows.filter((r) => r.parent_id === null);
-  const selected = groups.find((g) => g.id === selectedId) || groups[0];
+  const selected =
+    groups.find((g) => g.id === selectedId) || groups.find((g) => String(g.code || g.id) === urlGroup) || groups[0];
+  const selectGroup = (g) => {
+    setSelectedId(g.id);
+    setUrlParams({ nhom: g.code || g.id });
+  };
+  const openForm = (level, row = null) => {
+    setForm({ level, row });
+    setUrlParams({ mo: row ? null : level === "group" ? "them-nhom" : "them-loai", ma: null });
+  };
+  const closeForm = () => {
+    setForm(null);
+    clearUrlModal();
+  };
+  // Link ?mo=them-nhom / ?mo=them-loai: chờ tải xong danh mục rồi mở form (làm một lần)
+  const [urlForm, setUrlForm] = useState(() => ({ "them-nhom": "group", "them-loai": "type" })[getUrlParam("mo")] || null);
+  if (urlForm && rows.length > 0) {
+    setUrlForm(null);
+    setForm({ level: urlForm, row: null });
+  }
   const types = selected ? rows.filter((r) => r.parent_id === selected.id) : [];
   const totalEquipments = groups.reduce((s, g) => s + g.equipment_count, 0);
   const typeCount = (g) => rows.filter((r) => r.parent_id === g.id).length;
@@ -75,7 +97,7 @@ function CategoryPage({ onNavigate }) {
       const r = form.row ? await api.put(`/categories/${form.row.id}`, body) : await api.post("/categories", body);
       if (form.level === "group" && !form.row) setSelectedId(r.id);
       if (form.level === "type") setSelectedId(Number(values.parent_id));
-      setForm(null);
+      closeForm();
       done(r.message);
       return null;
     } catch (err) {
@@ -140,7 +162,7 @@ function CategoryPage({ onNavigate }) {
         <div>
           <h1>Loại thiết bị</h1>
         </div>
-        <button className="btn btn-accent btn-icon" onClick={() => setForm({ level: "group", row: null })}>
+        <button className="btn btn-accent btn-icon" onClick={() => openForm("group")}>
           <PlusIcon /> Thêm nhóm
         </button>
       </div>
@@ -161,7 +183,7 @@ function CategoryPage({ onNavigate }) {
             <button
               key={g.id}
               className={`group-item ${selected?.id === g.id ? "active" : ""}`}
-              onClick={() => setSelectedId(g.id)}
+              onClick={() => selectGroup(g)}
             >
               <span className="group-icon">
                 <FolderIcon />
@@ -192,14 +214,14 @@ function CategoryPage({ onNavigate }) {
                   </p>
                 </div>
                 <div className="type-panel-actions">
-                  <button className="btn btn-secondary btn-icon btn-sm-plus" onClick={() => setForm({ level: "type", row: null })}>
+                  <button className="btn btn-secondary btn-icon btn-sm-plus" onClick={() => openForm("type")}>
                     <PlusIcon /> Thêm loại
                   </button>
                   {/* Nút ba chấm của nhóm: Sửa / Xoá (nhóm còn máy thì không hiện Xoá) */}
                   <RowMenu
                     label="Thao tác với nhóm"
                     items={[
-                      { key: "edit", label: "Sửa nhóm", icon: <EditIcon />, onClick: () => setForm({ level: "group", row: selected }) },
+                      { key: "edit", label: "Sửa nhóm", icon: <EditIcon />, onClick: () => openForm("group", selected) },
                       {
                         key: "delete",
                         label: "Xoá nhóm",
@@ -240,7 +262,7 @@ function CategoryPage({ onNavigate }) {
                               icon: <PlusIcon />,
                               onClick: () => onNavigate?.(`equipment-profile:add-${t.id}`),
                             },
-                            { key: "edit", label: "Chỉnh sửa", icon: <EditIcon />, onClick: () => setForm({ level: "type", row: t }) },
+                            { key: "edit", label: "Chỉnh sửa", icon: <EditIcon />, onClick: () => openForm("type", t) },
                             {
                               key: "delete",
                               label: "Xoá",
@@ -271,7 +293,7 @@ function CategoryPage({ onNavigate }) {
           row={form.row}
           submitLabel={form.row ? "Lưu thay đổi" : "Thêm mới"}
           onSubmit={save}
-          onClose={() => setForm(null)}
+          onClose={closeForm}
         />
       )}
 

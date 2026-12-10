@@ -6,6 +6,7 @@ import { HistoryIcon } from "../../components/common/Icons";
 import StatusBadge from "../../components/common/StatusBadge";
 import { api } from "../../api/client";
 import { CUSTOMER_STATUS, customerTradeStatus, toOptions } from "../../utils/labels";
+import { clearUrlModal } from "../../utils/routes";
 
 // Màn Quản lý khách hàng.
 // Nhân viên: thêm, cập nhật, tra cứu. Quản lý: thêm quyền ngừng / mở lại giao dịch và xoá khách nhập nhầm.
@@ -112,7 +113,10 @@ function CustomerPage({ user }) {
         createSubtitle="Mã khách hàng được tạo tự động (KH0001, KH0002…)."
         editSubtitle={(c) => `Mã khách hàng: ${c.code}`}
       />
-      {historyOf && <CustomerRentalModal customer={historyOf} user={user} onClose={() => setHistoryOf(null)} />}
+      {historyOf && <CustomerRentalModal customer={historyOf} user={user} onClose={() => {
+            setHistoryOf(null);
+            clearUrlModal();
+          }} />}
     </>
   );
 }
