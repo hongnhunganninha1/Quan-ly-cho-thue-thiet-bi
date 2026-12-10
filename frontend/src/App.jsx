@@ -163,6 +163,11 @@ function App() {
     }
   };
 
+  // Ở màn đăng nhập thì trả tiêu đề tab về tên hệ thống (sau đăng nhập, mỗi màn hình tự đặt tiêu đề riêng)
+  useEffect(() => {
+    if (!user) document.title = "Hệ thống quản lý cho thuê thiết bị – Comacpro";
+  }, [user]);
+
   if (checking) {
     return <div className="app-loading">Đang tải…</div>;
   }
