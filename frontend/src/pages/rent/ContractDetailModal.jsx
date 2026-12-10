@@ -12,6 +12,7 @@ import { CONTRACT_STATUS, DETAIL_STATUS, PAYMENT_STATUS, PRICING_TYPE } from "..
 import { MeterPhotoThumb } from "../../components/common/MeterPhoto";
 import PrintPreview from "../../components/common/PrintPreview";
 import { contractDoc, ticketDoc } from "../../utils/printDocs";
+import { getUrlParam, setUrlParams } from "../../utils/routes";
 
 // Các bước của quy trình cho thuê để vẽ thanh tiến trình
 const FLOW = [
@@ -46,6 +47,17 @@ function flowIndex(c) {
 
 // Hộp thoại hồ sơ hợp đồng, kèm các nút xử lý theo trạng thái và vai trò.
 // onChanged(message): đã thay đổi dữ liệu; onEdit(contract): mở form sửa.
+// Tên trên đường dẫn (?hd=…) của các hộp thoại xử lý hợp đồng
+const DIALOG_SLUGS = {
+  approve: "duyet",
+  reject: "tu-choi",
+  cancel: "huy",
+  deposit: "dat-coc",
+  submit: "gui-duyet",
+  remind: "nhac-duyet",
+  delete: "xoa-nhap",
+};
+
 function ContractDetailModal({ id, user, onClose, onChanged, onEdit }) {
   const { data: c, error, reload } = useApiData(`/contracts/${id}`);
   const [dialog, setDialog] = useState(null);
@@ -80,6 +92,29 @@ function ContractDetailModal({ id, user, onClose, onChanged, onEdit }) {
   const handedOver = c ? c.items.some((i) => i.status !== "PENDING") : false;
   // dialog = "remove:<id chi tiết>": đang xác nhận bỏ một máy chưa bàn giao
   const removingItem = c && dialog?.startsWith("remove:") ? c.items.find((i) => i.id === Number(dialog.slice(7))) : null;
+
+  // Hộp thoại xử lý có đường dẫn riêng (VD ?mo=chi-tiet&ma=HD-2026-0069&hd=dat-coc).
+  // Mở bằng link thì chỉ mở khi hợp đồng đang ở đúng trạng thái cho thao tác đó (giống điều kiện hiện nút).
+  const [urlDialog, setUrlDialog] = useState(() => getUrlParam("hd")); // thao tác trên link, chờ tải xong hợp đồng
+  if (urlDialog !== null && c) {
+    setUrlDialog(null);
+    const wanted = Object.keys(DIALOG_SLUGS).find((k) => DIALOG_SLUGS[k] === urlDialog);
+    const allowed = {
+      delete: c.status === "DRAFT" && c.can_modify,
+      submit: ["DRAFT", "REJECTED"].includes(c.status) && c.can_modify,
+      cancel: isAdmin && ["PENDING_APPROVAL", "APPROVED"].includes(c.status) && !handedOver,
+      reject: isAdmin && c.status === "PENDING_APPROVAL",
+      approve: isAdmin && c.status === "PENDING_APPROVAL",
+      remind: !isAdmin && c.status === "PENDING_APPROVAL",
+      deposit: c.status === "APPROVED" && !c.deposit_paid_at,
+    };
+    if (wanted && allowed[wanted]) setDialog(wanted);
+    else setUrlParams({ hd: null });
+  }
+  // Mở / đóng hộp thoại xử lý thì cập nhật ?hd=… trên đường dẫn
+  useEffect(() => {
+    if (urlDialog === null) setUrlParams({ hd: DIALOG_SLUGS[dialog] || null });
+  }, [dialog, urlDialog]);
 
   return createPortal(
     <>

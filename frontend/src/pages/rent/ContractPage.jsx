@@ -13,6 +13,7 @@ import ContractTable from "./ContractTable";
 import PrintPreview from "../../components/common/PrintPreview";
 import { contractDoc } from "../../utils/printDocs";
 import { normalizeText } from "../../utils/format";
+import { clearUrlModal, getUrlParam, setUrlParams } from "../../utils/routes";
 
 // Nhóm trạng thái hiển thị thành các tab
 const CONTRACT_TABS = [
@@ -32,11 +33,48 @@ function ContractPage({ user, navParam }) {
   const { data: rows, error, loading, reload } = useApiData("/contracts", []);
   const [tab, setTab] = useState(CONTRACT_TABS.some((t) => t.key === navParam) ? navParam : "ALL");
   const [keyword, setKeyword] = useState("");
-  const [mode, setMode] = useState({ view: "list" }); // list | form (kèm contract khi sửa)
+  // Mở bằng link ?mo=lap-hop-dong thì vào thẳng form lập hợp đồng
+  const [mode, setModeState] = useState(() => (getUrlParam("mo") === "lap-hop-dong" ? { view: "form" } : { view: "list" })); // list | form (kèm contract khi sửa)
   const [openId, setOpenId] = useState(null);
   const [preview, setPreview] = useState(null); // bản in hợp đồng đang xem trước
   const [toast, setToast] = useState(null);
   const closeToast = useCallback(() => setToast(null), []);
+
+  // ----- Đường dẫn: ?tab=<tab>, ?mo=lap-hop-dong, ?mo=chi-tiet&ma=<số HĐ>&hd=<thao tác>, ?mo=in-hop-dong&ma=<số HĐ> -----
+  const changeTab = (key) => {
+    setTab(key);
+    setUrlParams({ tab: key === "ALL" ? null : key });
+  };
+  const setMode = (m) => {
+    setModeState(m);
+    setUrlParams({ mo: m.view === "form" && !m.contract ? "lap-hop-dong" : null, ma: null, hd: null });
+  };
+  const contractNo = (cid) => rows.find((r) => r.id === cid)?.contract_no || cid;
+  const openDetail = (cid) => {
+    setOpenId(cid);
+    setUrlParams({ mo: "chi-tiet", ma: contractNo(cid), hd: null });
+  };
+  const closeDetail = () => {
+    setOpenId(null);
+    clearUrlModal();
+  };
+  const openPrint = (cid) => {
+    setPreview(() => () => contractDoc(cid));
+    setUrlParams({ mo: "in-hop-dong", ma: contractNo(cid) });
+  };
+  const closePrint = () => {
+    setPreview(null);
+    clearUrlModal();
+  };
+  // Link ?mo=chi-tiet / ?mo=in-hop-dong: chờ tải xong danh sách rồi mở đúng hợp đồng (làm một lần)
+  const [urlPending, setUrlPending] = useState(() => ["chi-tiet", "in-hop-dong"].includes(getUrlParam("mo")));
+  if (urlPending && !loading && rows.length > 0) {
+    setUrlPending(false);
+    const row = rows.find((r) => r.contract_no === getUrlParam("ma"));
+    if (!row) clearUrlModal();
+    else if (getUrlParam("mo") === "chi-tiet") setOpenId(row.id);
+    else setPreview(() => () => contractDoc(row.id));
+  }
 
   const counts = useMemo(() => {
     const result = {};
@@ -64,6 +102,7 @@ function ContractPage({ user, navParam }) {
   // Mở form sửa: lấy đủ chi tiết hợp đồng
   const editContract = async (c) => {
     setOpenId(null);
+    setUrlParams({ mo: null, ma: null, hd: null });
     try {
       setMode({ view: "form", contract: c.items ? c : await api.get(`/contracts/${c.id}`) });
     } catch (err) {
@@ -104,9 +143,7 @@ function ContractPage({ user, navParam }) {
           <button
             key={t.key}
             className={`status-tab ${tab === t.key ? "active" : ""}`}
-            onClick={() => {
-              setTab(t.key);
-            }}
+            onClick={() => changeTab(t.key)}
           >
             {t.label}
             <span className="count">{counts[t.key]}</span>
@@ -135,8 +172,8 @@ function ContractPage({ user, navParam }) {
         ) : (
           <ContractTable
             rows={pager.pageRows}
-            onOpen={setOpenId}
-            onPrint={(cid) => setPreview(() => () => contractDoc(cid))}
+            onOpen={openDetail}
+            onPrint={openPrint}
             emptyText={loading ? "Đang tải dữ liệu…" : "Không có hợp đồng nào."}
           />
         )}
@@ -145,9 +182,9 @@ function ContractPage({ user, navParam }) {
       </section>
 
       {openId && (
-        <ContractDetailModal id={openId} user={user} onClose={() => setOpenId(null)} onChanged={changed} onEdit={editContract} />
+        <ContractDetailModal id={openId} user={user} onClose={closeDetail} onChanged={changed} onEdit={editContract} />
       )}
-      {preview && <PrintPreview load={preview} onClose={() => setPreview(null)} />}
+      {preview && <PrintPreview load={preview} onClose={closePrint} />}
       <Toast toast={toast} onClose={closeToast} />
     </div>
   );

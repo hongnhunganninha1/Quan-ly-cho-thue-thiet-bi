@@ -20,6 +20,8 @@ import { MeterPhotoField } from "../../components/common/MeterPhoto";
 import { formatDate, formatDateTime, formatMoney, formatNumber, normalizeText, nowLocalISO } from "../../utils/format";
 import { PAYMENT_STATUS, PRICING_TYPE } from "../../utils/labels";
 import { warehouseOptions } from "../../utils/options";
+import useUrlModal from "../../hooks/useUrlModal";
+import { setUrlParams } from "../../utils/routes";
 
 const TABS = [
   { key: "returns", label: "Chờ thu hồi" },
@@ -229,13 +231,38 @@ function ReturnPage({ user, navParam }) {
   const settlements = useApiData("/settlements", []);
   const returns = useApiData("/returns", []);
   const { data: warehouses, reload: reloadWarehouses } = useApiData("/warehouses", []);
-  const [tab, setTab] = useState(["returns", "settle", "settled", "history"].includes(navParam) ? navParam : "returns");
-  const [returning, setReturning] = useState(null);
-  const [settling, setSettling] = useState(null);
-  const [paying, setPaying] = useState(null);
+  // Tab và các hộp thoại có đường dẫn riêng:
+  //   ?tab=settle, ?mo=lap-phieu-thu-hoi&ma=<số HĐ>_<mã máy>, ?mo=quyet-toan&ma=<số HĐ>,
+  //   ?mo=ghi-nhan-thanh-toan&ma=<số HĐ>, ?mo=xem-phieu&ma=<số phiếu>, ?mo=in-bien-ban&ma=<số phiếu>
+  const [tab, setTabState] = useState(["returns", "settle", "settled", "history"].includes(navParam) ? navParam : "returns");
+  const setTab = (t) => {
+    setTabState(t);
+    setUrlParams({ tab: t === "returns" ? null : t });
+  };
+  const [returning, openReturning, closeReturning] = useUrlModal("lap-phieu-thu-hoi", {
+    items: pendingReturns.data,
+    keyOf: (d) => `${d.contract_no}_${d.code}`,
+  });
+  const setReturning = (d) => (d ? openReturning(d) : closeReturning());
+  const [settling, openSettling, closeSettling] = useUrlModal("quyet-toan", {
+    items: pendingSettle.data,
+    keyOf: (c) => c.contract_no,
+    toValue: (c) => c.id,
+  }); // id hợp đồng đang quyết toán
+  const [paying, openPaying, closePaying] = useUrlModal("ghi-nhan-thanh-toan", {
+    items: settlements.data,
+    keyOf: (s) => s.contract_no,
+    canOpen: (s) => Math.abs(s.amount_due) - s.paid_amount > 0,
+  });
+  const setPaying = (s) => (s ? openPaying(s) : closePaying());
   const [openContract, setOpenContract] = useState(null); // id hợp đồng đang mở xem chi tiết
-  const [preview, setPreview] = useState(null); // biên bản đang xem trước để in
-  const [viewing, setViewing] = useState(null); // phiếu thu hồi đang xem lại
+  const [preview, openPreview, closePreview] = useUrlModal("in-bien-ban", {
+    items: returns.data,
+    keyOf: (r) => r.return_no,
+    toValue: (r) => () => () => ticketDoc(r.contract_id, "return", r.return_no),
+  }); // biên bản đang xem trước để in
+  const [viewing, openViewing, closeViewing] = useUrlModal("xem-phieu", { items: returns.data, keyOf: (r) => r.return_no }); // phiếu thu hồi đang xem lại
+  const setViewing = (r) => (r ? openViewing(r) : closeViewing());
   const [keyword, setKeyword] = useState("");
   const [toast, setToast] = useState(null);
   const closeToast = useCallback(() => setToast(null), []);
@@ -430,7 +457,7 @@ function ReturnPage({ user, navParam }) {
                       <td className="col-actions">
                         <RowMenu
                           items={[
-                            { key: "settle", label: "Quyết toán", onClick: () => setSettling(c.id) },
+                            { key: "settle", label: "Quyết toán", onClick: () => openSettling(c) },
                             { key: "view", label: "Xem hợp đồng", icon: <EyeIcon />, onClick: () => setOpenContract(c.id) },
                           ]}
                         />
@@ -560,7 +587,7 @@ function ReturnPage({ user, navParam }) {
                         <RowMenu
                           items={[
                             { key: "ticket", label: "Xem phiếu & ảnh đồng hồ", icon: <EyeIcon />, onClick: () => setViewing(r) },
-                            { key: "print", label: "In biên bản", onClick: () => setPreview(() => () => ticketDoc(r.contract_id, "return", r.return_no)) },
+                            { key: "print", label: "In biên bản", onClick: () => openPreview(r) },
                             { key: "view", label: "Xem hợp đồng", onClick: () => setOpenContract(r.contract_id) },
                           ]}
                         />
@@ -575,7 +602,7 @@ function ReturnPage({ user, navParam }) {
         <PagerFooter pager={pager} />
       </section>
 
-      {preview && <PrintPreview load={preview} onClose={() => setPreview(null)} />}
+      {preview && <PrintPreview load={preview} onClose={closePreview} />}
       {openContract && (
         <ContractDetailModal
           id={openContract}
@@ -648,9 +675,9 @@ function ReturnPage({ user, navParam }) {
       {settling && (
         <SettlementDialog
           contractId={settling}
-          onClose={() => setSettling(null)}
+          onClose={closeSettling}
           onDone={(message) => {
-            setSettling(null);
+            closeSettling();
             done(message);
             setTab("settled");
           }}

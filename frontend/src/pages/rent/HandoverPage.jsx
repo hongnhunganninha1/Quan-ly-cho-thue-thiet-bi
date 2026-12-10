@@ -19,16 +19,43 @@ import { EyeIcon } from "../../components/common/Icons";
 import { MeterPhotoField } from "../../components/common/MeterPhoto";
 import { formatDate, formatNumber, normalizeText, nowLocalISO, todayISO } from "../../utils/format";
 import { EQUIPMENT_STATUS } from "../../utils/labels";
+import useUrlModal from "../../hooks/useUrlModal";
+import { setUrlParams } from "../../utils/routes";
+
+// Lý do chưa bàn giao được (nếu có)
+function blockReason(d) {
+  if (!d.deposit_paid_at) return "Khách chưa đặt cọc";
+  if (d.start_date > todayISO()) return "Chưa đến ngày bắt đầu thuê";
+  if (d.equipment_status === "RENTED") return "Máy chưa thu hồi từ hợp đồng trước";
+  if (!["AVAILABLE", "RESERVED"].includes(d.equipment_status)) return "Máy đang ngừng hoạt động";
+  return null;
+}
 
 // Màn Quản lý bàn giao: giao từng máy của hợp đồng (đã duyệt, đã đặt cọc) cho khách tại công trình
-function HandoverPage({ user }) {
+function HandoverPage({ user, navParam }) {
   const pending = useApiData("/handovers/pending", []);
   const history = useApiData("/handovers", []);
-  const [tab, setTab] = useState("pending");
-  const [handing, setHanding] = useState(null); // máy đang lập phiếu bàn giao
+  // Tab và các hộp thoại có đường dẫn riêng:
+  //   ?tab=history, ?mo=lap-phieu-ban-giao&ma=<số HĐ>_<mã máy>, ?mo=xem-phieu&ma=<số phiếu>, ?mo=in-bien-ban&ma=<số phiếu>
+  const [tab, setTabState] = useState(["pending", "history"].includes(navParam) ? navParam : "pending");
+  const setTab = (t) => {
+    setTabState(t);
+    setUrlParams({ tab: t === "pending" ? null : t });
+  };
+  const [handing, openHanding, closeHanding] = useUrlModal("lap-phieu-ban-giao", {
+    items: pending.data,
+    keyOf: (d) => `${d.contract_no}_${d.code}`,
+    canOpen: (d) => !blockReason(d),
+  }); // máy đang lập phiếu bàn giao
+  const setHanding = (d) => (d ? openHanding(d) : closeHanding());
   const [openContract, setOpenContract] = useState(null); // id hợp đồng đang mở xem chi tiết
-  const [preview, setPreview] = useState(null); // biên bản đang xem trước để in
-  const [viewing, setViewing] = useState(null); // phiếu bàn giao đang xem lại
+  const [preview, openPreview, closePreview] = useUrlModal("in-bien-ban", {
+    items: history.data,
+    keyOf: (h) => h.handover_no,
+    toValue: (h) => () => () => ticketDoc(h.contract_id, "handover", h.handover_no),
+  }); // biên bản đang xem trước để in
+  const [viewing, openViewing, closeViewing] = useUrlModal("xem-phieu", { items: history.data, keyOf: (h) => h.handover_no }); // phiếu bàn giao đang xem lại
+  const setViewing = (h) => (h ? openViewing(h) : closeViewing());
   const [keyword, setKeyword] = useState("");
   const [toast, setToast] = useState(null);
   const closeToast = useCallback(() => setToast(null), []);
@@ -54,15 +81,6 @@ function HandoverPage({ user }) {
       <strong>{no}</strong>
     </button>
   );
-
-  // Lý do chưa bàn giao được (nếu có)
-  const blockReason = (d) => {
-    if (!d.deposit_paid_at) return "Khách chưa đặt cọc";
-    if (d.start_date > todayISO()) return "Chưa đến ngày bắt đầu thuê";
-    if (d.equipment_status === "RENTED") return "Máy chưa thu hồi từ hợp đồng trước";
-    if (!["AVAILABLE", "RESERVED"].includes(d.equipment_status)) return "Máy đang ngừng hoạt động";
-    return null;
-  };
 
   const save = async (values) => {
     try {
@@ -228,7 +246,7 @@ function HandoverPage({ user }) {
                         <RowMenu
                           items={[
                             { key: "ticket", label: "Xem phiếu & ảnh đồng hồ", icon: <EyeIcon />, onClick: () => setViewing(h) },
-                            { key: "print", label: "In biên bản", onClick: () => setPreview(() => () => ticketDoc(h.contract_id, "handover", h.handover_no)) },
+                            { key: "print", label: "In biên bản", onClick: () => openPreview(h) },
                             { key: "view", label: "Xem hợp đồng", onClick: () => setOpenContract(h.contract_id) },
                           ]}
                         />
@@ -243,7 +261,7 @@ function HandoverPage({ user }) {
         <PagerFooter pager={pager} />
       </section>
 
-      {preview && <PrintPreview load={preview} onClose={() => setPreview(null)} />}
+      {preview && <PrintPreview load={preview} onClose={closePreview} />}
       {openContract && (
         <ContractDetailModal
           id={openContract}
