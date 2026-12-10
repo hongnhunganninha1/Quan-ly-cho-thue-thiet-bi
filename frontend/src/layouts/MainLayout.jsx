@@ -74,9 +74,10 @@ function MainLayout({
   }, []);
 
   useEffect(() => {
-    // Vào bằng "/" hoặc đường dẫn lạ thì sửa lại thành đường dẫn chuẩn của màn hình (VD /tong-quan)
-    const url = keyToUrl(urlToKey());
-    if (url !== window.location.pathname + window.location.search) window.history.replaceState(null, "", url);
+    // Vào bằng "/" hoặc đường dẫn lạ thì sửa lại thành đường dẫn chuẩn của màn hình (VD /tong-quan),
+    // giữ nguyên các tham số mở hộp thoại (?mo=…&ma=…)
+    const path = keyToUrl(urlToKey().split(":")[0]);
+    if (path !== window.location.pathname) window.history.replaceState(null, "", path + window.location.search);
     const onPopState = () => setActiveMenuState(urlToKey());
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
