@@ -1,6 +1,6 @@
-import { useState } from "react";
 import "./NotificationBell.css";
 import useClickOutside from "../hooks/useClickOutside";
+import useUrlModal from "../hooks/useUrlModal";
 
 // Icon vẽ bằng SVG để không cần thêm file ảnh
 function BellIcon() {
@@ -28,16 +28,17 @@ function CheckAllIcon() {
 // onRead(id): đánh dấu một thông báo đã đọc; onReadAll(): đánh dấu tất cả đã đọc;
 // onNavigate(key): mở trang liên quan của thông báo (nếu có target).
 function NotificationBell({ notifications, onRead, onReadAll, onNavigate }) {
-  const [open, setOpen] = useState(false);
-  const ref = useClickOutside(open, () => setOpen(false));
+  // Mở danh sách thông báo thì đường dẫn có ?mo=thong-bao (mở thẳng bằng link được)
+  const [open, openPanel, closePanel] = useUrlModal("thong-bao");
+  const ref = useClickOutside(Boolean(open), closePanel);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   const handleItemClick = (item) => {
     if (!item.read) onRead(item.id);
     if (item.target) {
+      closePanel();
       onNavigate(item.target);
-      setOpen(false);
     }
   };
 
@@ -45,9 +46,9 @@ function NotificationBell({ notifications, onRead, onReadAll, onNavigate }) {
     <div className="notification" ref={ref}>
       <button
         className="notification-button"
-        onClick={() => setOpen(!open)}
+        onClick={() => (open ? closePanel() : openPanel())}
         aria-label={`Thông báo, ${unreadCount} chưa đọc`}
-        aria-expanded={open}
+        aria-expanded={Boolean(open)}
       >
         <BellIcon />
         {unreadCount > 0 && (

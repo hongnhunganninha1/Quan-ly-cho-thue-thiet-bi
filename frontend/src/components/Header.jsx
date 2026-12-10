@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ChangePasswordModal from "./ChangePasswordModal";
 import ProfileModal from "./ProfileModal";
 import UserAvatar from "./common/UserAvatar";
 import NotificationBell from "./NotificationBell";
 import useClickOutside from "../hooks/useClickOutside";
+import useUrlModal from "../hooks/useUrlModal";
+import { setUrlParams } from "../utils/routes";
 
 // Thanh đầu trang: chuông thông báo và thông tin người dùng nằm bên phải
 function Header({
@@ -17,9 +19,14 @@ function Header({
   onReadAllNotifications,
 }) {
   const [showUserMenu, setShowUserMenu] = useState(false);
-  const [showProfile, setShowProfile] = useState(false);
-  // Tài khoản phải đổi mật khẩu lần đầu thì mở sẵn hộp thoại đổi mật khẩu
-  const [showChangePassword, setShowChangePassword] = useState(user.mustChangePassword);
+  // Hồ sơ cá nhân / Đổi mật khẩu có đường dẫn riêng: ?mo=ho-so-ca-nhan, ?mo=doi-mat-khau
+  const [showProfile, openProfile, closeProfile] = useUrlModal("ho-so-ca-nhan");
+  const [changePasswordByUrl, openChangePassword, closeChangePassword] = useUrlModal("doi-mat-khau");
+  // Tài khoản phải đổi mật khẩu lần đầu thì luôn mở sẵn hộp thoại đổi mật khẩu
+  const showChangePassword = user.mustChangePassword || changePasswordByUrl;
+  useEffect(() => {
+    if (user.mustChangePassword) setUrlParams({ mo: "doi-mat-khau", ma: null });
+  }, [user.mustChangePassword]);
   const userMenuRef = useClickOutside(showUserMenu, () => setShowUserMenu(false));
 
   return (
@@ -47,7 +54,7 @@ function Header({
               className="dropdown-item"
               onClick={() => {
                 setShowUserMenu(false);
-                setShowProfile(true);
+                openProfile();
               }}
             >
               Hồ sơ cá nhân
@@ -56,7 +63,7 @@ function Header({
               className="dropdown-item"
               onClick={() => {
                 setShowUserMenu(false);
-                setShowChangePassword(true);
+                openChangePassword();
               }}
             >
               Đổi mật khẩu
@@ -69,13 +76,13 @@ function Header({
         )}
       </div>
 
-      {showProfile && <ProfileModal onClose={() => setShowProfile(false)} onSaved={onUserChange} />}
+      {showProfile && <ProfileModal onClose={closeProfile} onSaved={onUserChange} />}
 
       {showChangePassword && (
         <ChangePasswordModal
           forced={user.mustChangePassword}
           onSubmit={onChangePassword}
-          onClose={() => setShowChangePassword(false)}
+          onClose={closeChangePassword}
         />
       )}
     </header>
