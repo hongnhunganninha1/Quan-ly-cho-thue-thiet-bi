@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import "./MainLayout.css";
 import Sidebar from "../components/Sidebar";
 import Header from "../components/Header";
@@ -24,7 +24,8 @@ import RevenueReport from "../pages/reports/RevenueReport";
 import UtilizationReport from "../pages/reports/UtilizationReport";
 import ContractReport from "../pages/reports/ContractReport";
 import DebtReport from "../pages/reports/DebtReport";
-import { canOpen } from "../data/menu";
+import { canOpen, findMenu } from "../data/menu";
+import { keyToUrl, urlToKey } from "../utils/routes";
 
 // Khai báo trang nào ứng với mục menu nào.
 // Làm xong màn nào thì import vào và thêm một dòng ở đây.
@@ -60,13 +61,37 @@ function MainLayout({
   onReadNotification,
   onReadAllNotifications,
 }) {
-  const [activeMenu, setActiveMenu] = useState("home");
+  // Màn hình đang mở lấy từ đường dẫn trên thanh địa chỉ (VD /cho-thue/hop-dong),
+  // nên mở bằng link hoặc tải lại trang (F5) vẫn vào đúng màn hình đó.
+  const [activeMenu, setActiveMenuState] = useState(() => urlToKey());
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  // Đổi màn hình thì đổi luôn đường dẫn, để nút Quay lại của trình duyệt dùng được
+  const setActiveMenu = useCallback((key) => {
+    setActiveMenuState(key);
+    const url = keyToUrl(key);
+    if (url !== window.location.pathname + window.location.search) window.history.pushState(null, "", url);
+  }, []);
+
+  useEffect(() => {
+    // Vào bằng "/" hoặc đường dẫn lạ thì sửa lại thành đường dẫn chuẩn của màn hình (VD /tong-quan)
+    const url = keyToUrl(urlToKey());
+    if (url !== window.location.pathname + window.location.search) window.history.replaceState(null, "", url);
+    const onPopState = () => setActiveMenuState(urlToKey());
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   // Mở trang không có quyền (VD: bấm thông báo dẫn tới trang của Quản lý) thì báo không có quyền
   // activeMenu có thể kèm tham số: "rent-contract:PENDING_APPROVAL" → trang rent-contract, mở sẵn tab Chờ duyệt
   const [pageKey, navParam] = activeMenu.split(":");
   const Page = !canOpen(pageKey, user.role) ? NoPermissionPage : PAGES[pageKey] || ComingSoonPage;
+
+  // Tiêu đề tab trình duyệt theo màn hình đang mở, VD "Hợp đồng thuê – Comacpro"
+  useEffect(() => {
+    const { parent, child } = findMenu(pageKey);
+    document.title = `${(child || parent).label} – Comacpro`;
+  }, [pageKey]);
 
   return (
     <div className={`dashboard ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
