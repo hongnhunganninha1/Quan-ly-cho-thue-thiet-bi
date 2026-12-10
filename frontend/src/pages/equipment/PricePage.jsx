@@ -6,6 +6,7 @@ import { EQUIPMENT_STATUS } from "../../utils/labels";
 import PriceHistoryModal from "./PriceHistoryModal";
 import EquipmentDetailModal from "./EquipmentDetailModal";
 import "./Equipment.css";
+import { clearUrlModal } from "../../utils/routes";
 
 // Màn Quản lý giá thuê (chỉ Quản lý): đặt giá theo giờ và theo ngày cho từng máy.
 // Giá được chép vào hợp đồng lúc lập, nên đổi giá không làm thay đổi hợp đồng cũ.
@@ -77,8 +78,14 @@ function PricePage() {
         // Chỉ nhắc "hợp đồng đã lập giữ giá cũ" khi máy đã có giá (đổi giá lần 2 trở đi)
         editSubtitle={(e) => `${e.code} – ${e.name}.` + (e.daily_rate ? " Hợp đồng đã lập vẫn giữ giá cũ." : " Máy chưa có giá, đặt giá xong mới đưa vào hợp đồng được.")}
       />
-      {priceOf && <PriceHistoryModal equipment={priceOf} onClose={() => setPriceOf(null)} />}
-      {viewing && <EquipmentDetailModal id={viewing} onClose={() => setViewing(null)} />}
+      {priceOf && <PriceHistoryModal equipment={priceOf} onClose={() => {
+            setPriceOf(null);
+            clearUrlModal();
+          }} />}
+      {viewing && <EquipmentDetailModal id={viewing} onClose={() => {
+            setViewing(null);
+            clearUrlModal();
+          }} />}
           </>
   );
 }

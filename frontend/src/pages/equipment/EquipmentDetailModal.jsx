@@ -13,6 +13,7 @@ import { CONTRACT_STATUS, DOC_TYPES, EQUIPMENT_STATUS, ITEM_CONDITION, toOptions
 import { todayStr } from "../../utils/dateLimits";
 import { MeterPhotoThumb } from "../../components/common/MeterPhoto";
 import DocFileField from "../../components/common/DocFileField";
+import { getUrlParam, setUrlParams } from "../../utils/routes";
 
 const TABS = [
   { key: "info", label: "Thông tin" },
@@ -35,6 +36,10 @@ function daysUntil(date) {
   );
 }
 
+const TAB_SLUGS = { info: "thong-tin", docs: "giay-to", rentals: "lich-su-cho-thue" };
+const FORM_SLUGS = { doc: "them-giay-to", status: "doi-trang-thai" };
+const slugKey = (map, slug) => Object.keys(map).find((k) => map[k] === slug) || null;
+
 // Hộp thoại hồ sơ chi tiết một thiết bị
 // initialTab: tab mở sẵn ("info" | "docs" | "rentals"); initialForm: "status" để mở luôn hộp thoại đổi trạng thái
 function EquipmentDetailModal({
@@ -46,8 +51,23 @@ function EquipmentDetailModal({
   initialForm = null,
 }) {
   const { data: eq, error, reload } = useApiData(`/equipments/${id}`);
-  const [tab, setTab] = useState(initialTab);
-  const [form, setForm] = useState(initialForm); // "doc" | "status"
+  // Tab và hộp thoại con có đường dẫn riêng: ?muc=thong-tin|giay-to|lich-su-cho-thue, ?hd=them-giay-to|doi-trang-thai
+  const [tab, setTab] = useState(() => slugKey(TAB_SLUGS, getUrlParam("muc")) || initialTab);
+  const [form, setForm] = useState(() => {
+    if (initialForm) return initialForm;
+    const byUrl = slugKey(FORM_SLUGS, getUrlParam("hd"));
+    return byUrl === "status" && !canManageStatus ? null : byUrl; // chỉ Quản lý mới đổi trạng thái
+  }); // "doc" | "status"
+  const changeTab = (key) => {
+    setTab(key);
+    setUrlParams({ muc: TAB_SLUGS[key] });
+  };
+  const changeForm = (key) => {
+    setForm(key);
+    // Đóng hộp thoại đổi trạng thái mở từ menu danh sách thì đường dẫn trở về hồ sơ thiết bị
+    if (!key && getUrlParam("mo") === "cap-nhat-trang-thai") setUrlParams({ mo: "xem-ho-so" });
+    setUrlParams({ hd: key ? FORM_SLUGS[key] : null });
+  };
   const [deletingDoc, setDeletingDoc] = useState(null);
   const [newImage, setNewImage] = useState(null); // ảnh vừa chọn, chưa lưu: { file, preview }
   const [cropping, setCropping] = useState(null); // ảnh gốc đang căn chỉnh
@@ -85,7 +105,7 @@ function EquipmentDetailModal({
     for (const [k, v] of Object.entries(values)) fd.append(k, v);
     try {
       const r = await api.upload(`/equipments/${id}/documents`, fd);
-      setForm(null);
+      changeForm(null);
       changed(r.message);
       return null;
     } catch (err) {
@@ -96,7 +116,7 @@ function EquipmentDetailModal({
   const changeStatus = async (values) => {
     try {
       const r = await api.patch(`/equipments/${id}/status`, values);
-      setForm(null);
+      changeForm(null);
       changed(r.message);
       return null;
     } catch (err) {
@@ -184,7 +204,7 @@ function EquipmentDetailModal({
                       role="tab"
                       aria-selected={tab === t.key}
                       className={`tab ${tab === t.key ? "active" : ""}`}
-                      onClick={() => setTab(t.key)}
+                      onClick={() => changeTab(t.key)}
                     >
                       {t.label}
                       {t.key === "docs" && ` (${eq.documents.length})`}
@@ -303,7 +323,7 @@ function EquipmentDetailModal({
                             className="btn btn-secondary"
                             disabled={!canChangeStatus}
                             title={canChangeStatus ? "" : "Máy đang theo hợp đồng hoặc đã thanh lý"}
-                            onClick={() => setForm("status")}
+                            onClick={() => changeForm("status")}
                           >
                             Đổi trạng thái
                           </button>
@@ -316,7 +336,7 @@ function EquipmentDetailModal({
                 {tab === "docs" && (
                   <>
                     <div className="detail-actions top">
-                      <button className="btn btn-accent" onClick={() => setForm("doc")}>
+                      <button className="btn btn-accent" onClick={() => changeForm("doc")}>
                         + Thêm giấy tờ
                       </button>
                     </div>
@@ -503,7 +523,7 @@ function EquipmentDetailModal({
           initialValues={{}}
           submitLabel="Tải lên"
           onSubmit={uploadDoc}
-          onClose={() => setForm(null)}
+          onClose={() => changeForm(null)}
         />
       )}
 
@@ -550,7 +570,7 @@ function EquipmentDetailModal({
           size="md"
           submitLabel="Xác nhận"
           onSubmit={changeStatus}
-          onClose={() => setForm(null)}
+          onClose={() => changeForm(null)}
         />
       )}
 

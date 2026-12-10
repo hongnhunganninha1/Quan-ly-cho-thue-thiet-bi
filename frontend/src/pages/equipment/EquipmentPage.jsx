@@ -12,6 +12,7 @@ import { categorySelectOptions, categoryTreeOptions, matchCategory, warehouseOpt
 import { EQUIPMENT_STATUS, ITEM_CONDITION, toOptions } from "../../utils/labels";
 import "./Equipment.css";
 import { todayStr } from "../../utils/dateLimits";
+import { clearUrlModal } from "../../utils/routes";
 
 // Màn Quản lý hồ sơ thiết bị
 // navParam (khi đi từ màn Loại thiết bị): "add-<id loại>" → mở sẵn form thêm máy thuộc loại đó;
@@ -356,7 +357,10 @@ function EquipmentPage({ user, navParam = "" }) {
           initialTab={viewing.tab}
           initialForm={viewing.form}
           canManageStatus={user?.role === "ADMIN"}
-          onClose={() => setViewing(null)}
+          onClose={() => {
+            setViewing(null);
+            clearUrlModal();
+          }}
           onChanged={() => setRefresh((x) => x + 1)}
         />
       )}
