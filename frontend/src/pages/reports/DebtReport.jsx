@@ -17,7 +17,7 @@ function DebtReport({ user }) {
   return (
     <ReportShell
       title="Báo cáo công nợ khách hàng"
-      description="Số tiền khách còn nợ sau quyết toán và tiền cọc thừa công ty còn phải hoàn, theo từng khách hàng."
+      description="Các khách hàng còn nợ sau quyết toán hoặc còn tiền cọc thừa công ty phải hoàn; khách đã thanh toán đủ không hiển thị."
       user={user}
       print={{
         formCode: "BC05-CN",
@@ -128,6 +128,13 @@ function DebtReport({ user }) {
                   </tr>
                 </thead>
                 <tbody>
+                  {customers.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="table-message">
+                        Không có khách hàng nào còn công nợ.
+                      </td>
+                    </tr>
+                  )}
                   {customers.map((c) => (
                     <tr key={c.customer_id}>
                       <td>
