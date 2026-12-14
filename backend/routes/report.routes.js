@@ -99,9 +99,11 @@ router.get("/contracts", adminOnly, async (req, res) => {
 });
 
 // GET /api/reports/customer-debt – công nợ: số tiền còn phải thu / còn phải hoàn theo khách
+// Chỉ liệt kê khách hàng còn công nợ (còn phải thu hoặc còn phải hoàn cọc); khách đã thanh toán đủ không hiển thị
 router.get("/customer-debt", adminOnly, async (req, res) => {
   const [rows] = await pool.query(
     `SELECT v.*, c.phone FROM v_report_customer_debt v JOIN customers c ON c.id = v.customer_id
+      WHERE v.receivable > 0 OR v.refund_pending > 0
       ORDER BY v.receivable DESC, v.refund_pending DESC, v.code`
   );
   const [details] = await pool.query(
