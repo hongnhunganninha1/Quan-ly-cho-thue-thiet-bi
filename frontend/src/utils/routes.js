@@ -65,6 +65,14 @@ export function setUrlParams(patch) {
   if (url !== window.location.pathname + window.location.search) window.history.replaceState(null, "", url);
 }
 
+// Chuyển sang màn hình khác và mở sẵn hộp thoại ở màn đó.
+// VD goTo(onNavigate, "rent-contract", { mo: "chi-tiet", ma: "HD-2026-0050" }) → mở chi tiết hợp đồng.
+// onNavigate đổi đường dẫn (pushState) trước, sau đó ghi thêm tham số; trang mới đọc tham số khi vẽ lần đầu.
+export function goTo(onNavigate, key, params) {
+  onNavigate(key);
+  setUrlParams(params || {});
+}
+
 // Đóng hộp thoại: xoá các tham số của hộp thoại, giữ lại tab của màn hình
 export function clearUrlModal() {
   setUrlParams({ mo: null, ma: null, muc: null, hd: null });
