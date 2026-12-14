@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import "../catalog/CatalogPage.css";
 import "./Rent.css";
 import { api } from "../../api/client";
@@ -36,13 +36,17 @@ const selectOnFocus = (e) => e.target.select();
 
 // Form lập / sửa hợp đồng thuê.
 // contract: hợp đồng đang sửa (null khi lập mới); onCancel(); onSaved(message)
-function ContractForm({ contract, onCancel, onSaved }) {
+// preset: { code, from, to } – lập mới từ Tra cứu lịch trống: chọn sẵn máy có mã code và khoảng ngày from–to
+function ContractForm({ contract, preset, onCancel, onSaved }) {
   const isEdit = Boolean(contract);
+  const isoDate = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v : null);
+  const presetFrom = isoDate(preset?.from);
+  const presetTo = isoDate(preset?.to);
   const [form, setForm] = useState(() => ({
     customer_id: contract ? String(contract.customer_id) : "",
     delivery_address: contract?.delivery_address || "",
-    start_date: contract?.start_date?.slice(0, 10) || todayISO(),
-    end_date: contract?.end_date?.slice(0, 10) || todayISO(),
+    start_date: contract?.start_date?.slice(0, 10) || presetFrom || todayISO(),
+    end_date: contract?.end_date?.slice(0, 10) || presetTo || presetFrom || todayISO(),
     pricing_type: contract?.pricing_type || "DAY",
     transport_fee: contract ? String(contract.transport_fee) : "0",
     discount_rate: contract ? String(contract.discount_rate) : "0",
@@ -103,6 +107,15 @@ function ContractForm({ contract, onCancel, onSaved }) {
       active = false;
     };
   }, [form.start_date, form.end_date, datesValid, contract?.id]);
+
+  // Chọn sẵn máy được truyền từ Tra cứu lịch trống, sau khi tải xong danh sách máy (làm một lần)
+  const presetApplied = useRef(false);
+  useEffect(() => {
+    if (presetApplied.current || !preset?.code || machines.length === 0) return;
+    presetApplied.current = true;
+    const m = machines.find((x) => x.code === preset.code);
+    if (m) setSelected((prev) => (prev[m.id] !== undefined ? prev : { ...prev, [m.id]: "8" }));
+  }, [machines, preset?.code]);
 
   const set = (field) => (e) => setForm((prev) => ({ ...prev, [field]: e.target.value }));
 

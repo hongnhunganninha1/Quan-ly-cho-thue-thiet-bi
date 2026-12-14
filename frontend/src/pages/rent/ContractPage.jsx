@@ -34,7 +34,12 @@ function ContractPage({ user, navParam }) {
   const [tab, setTab] = useState(CONTRACT_TABS.some((t) => t.key === navParam) ? navParam : "ALL");
   const [keyword, setKeyword] = useState("");
   // Mở bằng link ?mo=lap-hop-dong thì vào thẳng form lập hợp đồng
-  const [mode, setModeState] = useState(() => (getUrlParam("mo") === "lap-hop-dong" ? { view: "form" } : { view: "list" })); // list | form (kèm contract khi sửa)
+  // Đi từ Tra cứu lịch trống (?mo=lap-hop-dong&ma=<mã máy>&tu=<ngày>&den=<ngày>) thì chọn sẵn máy và khoảng ngày
+  const [mode, setModeState] = useState(() =>
+    getUrlParam("mo") === "lap-hop-dong"
+      ? { view: "form", preset: { code: getUrlParam("ma"), from: getUrlParam("tu"), to: getUrlParam("den") } }
+      : { view: "list" },
+  ); // list | form (kèm contract khi sửa)
   const [openId, setOpenId] = useState(null);
   const [preview, setPreview] = useState(null); // bản in hợp đồng đang xem trước
   const [toast, setToast] = useState(null);
@@ -47,7 +52,7 @@ function ContractPage({ user, navParam }) {
   };
   const setMode = (m) => {
     setModeState(m);
-    setUrlParams({ mo: m.view === "form" && !m.contract ? "lap-hop-dong" : null, ma: null, hd: null });
+    setUrlParams({ mo: m.view === "form" && !m.contract ? "lap-hop-dong" : null, ma: null, hd: null, tu: null, den: null });
   };
   const contractNo = (cid) => rows.find((r) => r.id === cid)?.contract_no || cid;
   const openDetail = (cid) => {
@@ -115,6 +120,7 @@ function ContractPage({ user, navParam }) {
       <>
         <ContractForm
           contract={mode.contract || null}
+          preset={mode.contract ? null : mode.preset}
           onCancel={() => setMode({ view: "list" })}
           onSaved={(message) => {
             setMode({ view: "list" });
