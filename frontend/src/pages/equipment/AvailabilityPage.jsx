@@ -14,6 +14,9 @@ import TreeSelect from "../../components/common/TreeSelect";
 import { exportExcel } from "../../utils/exportExcel";
 import { dateError } from "../../utils/dateLimits";
 import DateInput from "../../components/common/DateInput";
+import RowMenu from "../../components/common/RowMenu";
+import { EyeIcon, PlusIcon } from "../../components/common/Icons";
+import { goTo } from "../../utils/routes";
 
 const AVAILABILITY = {
   FREE: { label: "Trống cả khoảng", badge: "badge-success" },
@@ -303,18 +306,19 @@ function AvailabilityPage({ onNavigate }) {
                 <th className="align-right">Giá ngày / giờ</th>
                 <th className="col-schedule">Lịch thuê</th>
                 <th>Kết quả</th>
+                <th className="col-actions">Thao tác</th>
               </tr>
             </thead>
             <tbody>
               {!rows ? (
                 <tr>
-                  <td colSpan={5} className="table-message">
+                  <td colSpan={6} className="table-message">
                     Chọn khoảng ngày rồi bấm Tra cứu.
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="table-message">
+                  <td colSpan={6} className="table-message">
                     Không có máy phù hợp.
                   </td>
                 </tr>
@@ -325,7 +329,14 @@ function AvailabilityPage({ onNavigate }) {
                       <div className="thumb-cell">
                         <EquipmentThumb src={r.image_url} alt={r.name} size={40} />
                         <div>
-                          <span className="cell-main">{r.name}</span>
+                          <button
+                            type="button"
+                            className="link-cell"
+                            title="Xem hồ sơ thiết bị"
+                            onClick={() => goTo(onNavigate, "equipment-profile", { mo: "xem-ho-so", ma: r.code })}
+                          >
+                            {r.name}
+                          </button>
                           <span className="cell-sub">
                             <strong>{r.code}</strong> · {r.group_name}
                           </span>
@@ -383,6 +394,32 @@ function AvailabilityPage({ onNavigate }) {
                             <span>Chưa xác định ngày trống (máy quá hạn chưa trả).</span>
                           ))}
                       </div>
+                    </td>
+                    <td className="col-actions">
+                      <RowMenu
+                        items={[
+                          {
+                            key: "view",
+                            label: "Xem hồ sơ thiết bị",
+                            icon: <EyeIcon />,
+                            onClick: () => goTo(onNavigate, "equipment-profile", { mo: "xem-ho-so", ma: r.code }),
+                          },
+                          {
+                            // Chỉ máy trống cả khoảng ngày đang tra cứu mới lập hợp đồng được
+                            key: "contract",
+                            label: "Lập hợp đồng",
+                            icon: <PlusIcon />,
+                            disabled: r.availability !== "FREE",
+                            onClick: () =>
+                              goTo(onNavigate, "rent-contract", {
+                                mo: "lap-hop-dong",
+                                ma: r.code,
+                                tu: shown.from,
+                                den: shown.to,
+                              }),
+                          },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))
