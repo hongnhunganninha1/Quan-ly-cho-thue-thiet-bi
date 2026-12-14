@@ -659,3 +659,18 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* Số hợp đồng trong báo cáo bấm được để mở chi tiết hợp đồng */
+.report-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.report-link:hover {
+  text-decoration: underline;
+}

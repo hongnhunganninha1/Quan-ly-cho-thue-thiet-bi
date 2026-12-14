@@ -3,9 +3,10 @@ import useApiData from "../../hooks/useApiData";
 import StatusBadge from "../../components/common/StatusBadge";
 import { formatDate, formatMoney, formatReportNumber as n, todayISO } from "../../utils/format";
 import { PAYMENT_STATUS } from "../../utils/labels";
+import { goTo } from "../../utils/routes";
 
 // Báo cáo công nợ khách hàng: tiền còn phải thu sau quyết toán, cọc thừa còn phải hoàn
-function DebtReport({ user }) {
+function DebtReport({ user, onNavigate }) {
   const { data, error, loading } = useApiData("/reports/customer-debt");
   const customers = data?.customers || [];
   const receivable = customers.reduce((s, c) => s + Number(c.receivable || 0), 0);
@@ -197,7 +198,14 @@ function DebtReport({ user }) {
                     data.openSettlements.map((s) => (
                       <tr key={s.id}>
                         <td>
-                          <strong>{s.contract_no}</strong>
+                          <button
+                            type="button"
+                            className="report-link"
+                            title="Xem chi tiết hợp đồng"
+                            onClick={() => goTo(onNavigate, "rent-contract", { mo: "chi-tiet", ma: s.contract_no })}
+                          >
+                            {s.contract_no}
+                          </button>
                         </td>
                         <td>{formatDate(s.confirmed_at)}</td>
                         <td className="align-right">{formatMoney(s.amount_due)}</td>
